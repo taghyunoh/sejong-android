@@ -1,0 +1,89 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace 'com.dca.sejong'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.dca.sejong"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled true // 난독화
+
+            proguardFile getDefaultProguardFile('proguard-android.txt')
+            proguardFile 'proguard-rules.pro'
+            proguardFile 'proguard-debug.pro'
+            //proguardFile 'proguard-fresco.pro'
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true   //미사용 리소스 제거
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    flavorDimensions "flavors"
+    productFlavors {
+        devel {
+            //dimension "flavors"
+
+            versionCode 1
+            versionName "V1.0"
+            buildConfigField "boolean", "IS_DEVEL", "true"
+            resValue("string", "app_name", "[개발]세종TP")
+
+        }
+
+        oper {
+            //dimension "flavors"
+
+            versionCode 3
+            versionName "V1.0"
+            buildConfigField "boolean", "IS_DEVEL", "false"
+            resValue("string", "app_name", "세종TP")
+        }
+    }
+    applicationVariants.all { variant ->
+        def projectName = "Sejong Health"
+        def flavor = variant.productFlavors[0].name
+        def buildType = variant.buildType.name
+        def versionName = variant.versionName
+        def date = new Date()
+        def formatteDate = date.format('yyMMdd')
+
+        def apkName = projectName + "-" + versionName + "-" + formatteDate + "-" + flavor + "-" + buildType + ".apk"
+        variant.outputs.all { output ->
+            outputFileName = new File(apkName)
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.activity
+    implementation libs.constraintlayout
+    testImplementation libs.junit
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.espresso.core
+    implementation 'com.ssomai:android.scalablelayout:2.1.6'
+}
