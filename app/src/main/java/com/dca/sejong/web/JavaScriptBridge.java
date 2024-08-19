@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.widget.FrameLayout;
 
@@ -262,6 +263,9 @@ public class JavaScriptBridge {
                             case JavaScriptCmd.CMD_202:
                                 cmd_202(json);
                                 break;
+                            case JavaScriptCmd.CMD_203:
+                                cmd_203(json);
+                                break;
                             default:
                                 break;
                         }
@@ -321,8 +325,25 @@ public class JavaScriptBridge {
     }
     private void cmd_201(JSONObject json) {
         Logs.e("callAppFunc - jsonString : " + "cmd_201");
+        Intent intent = new Intent(Define.ACTION_JAVASCRIPT_CMD_201);
+        mActivity.sendBroadcast(intent);
     }
-    private void cmd_202(JSONObject json) {
+    private void cmd_202(JSONObject json) throws JSONException {
         Logs.e("callAppFunc - jsonString : " + "cmd_202");
+        JSONObject data = json.getJSONObject("data");
+        Intent intent = new Intent(Define.ACTION_JAVASCRIPT_CMD_202);
+        intent.putExtra("data",data.getString("data"));
+        intent.putExtra("foodhisSeq",data.getString("foodhisSeq"));
+        mActivity.sendBroadcast(intent);
+    }
+    private void cmd_203(JSONObject json) throws JSONException {
+        Logs.e("callAppFunc - jsonString : " + "cmd_202");
+        JSONObject data = json.getJSONObject("data");
+        String imagePath = data.getString("data");
+        Logs.e(imagePath);
+        Intent intent = new Intent(Define.ACTION_JAVASCRIPT_CMD_203);
+        intent.putExtra("imagePath",imagePath);
+        intent.putExtra("index",data.getString("index"));
+        mActivity.sendBroadcast(intent);
     }
 }

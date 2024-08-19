@@ -1,5 +1,8 @@
 package com.dca.sejong;
 
+import static com.doinglab.foodlens.sdk.NutritionRetrieveMode.TOP1_NUTRITION_ONLY;
+import static com.doinglab.foodlens.sdk.ui.util.BitmapUtil.readContentIntoByteArray;
+
 import android.Manifest;
 import android.app.DownloadManager;
 import android.app.IntentService;
@@ -13,9 +16,11 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -29,11 +34,15 @@ import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 
-import com.dca.sejong.common.utils.GattAttributes;
+import com.dca.sejong.common.utils.BitmapUtil;
 import com.dca.sejong.R;
 import com.dca.sejong.common.AppPreference;
 import com.dca.sejong.common.Define;
@@ -51,14 +60,32 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.doinglab.foodlens.sdk.FoodLens;
+import com.doinglab.foodlens.sdk.FoodLensBundle;
+import com.doinglab.foodlens.sdk.NetworkService;
+import com.doinglab.foodlens.sdk.NutritionResultHandler;
+import com.doinglab.foodlens.sdk.RecognizeResultHandler;
+import com.doinglab.foodlens.sdk.UIService;
+import com.doinglab.foodlens.sdk.UIServiceMode;
+import com.doinglab.foodlens.sdk.UIServiceResultHandler;
+import com.doinglab.foodlens.sdk.errors.BaseError;
+import com.doinglab.foodlens.sdk.network.model.NutritionResult;
+import com.doinglab.foodlens.sdk.network.model.RecognitionResult;
+import com.doinglab.foodlens.sdk.network.model.UserSelectedResult;
+import com.doinglab.foodlens.sdk.theme.BottomWidgetTheme;
+import com.doinglab.foodlens.sdk.theme.DefaultWidgetTheme;
+import com.doinglab.foodlens.sdk.theme.ToolbarTheme;
 
 public class MainActivity extends BaseActivity {
     private static final String TAG = MainActivity.class.getSimpleName();
@@ -80,6 +107,11 @@ public class MainActivity extends BaseActivity {
     private Uri cameraImageUri = null;
     private Handler mHandler;
 
+    private UIService uiService;
+    private String foodImagePath = "";
+    final int REQ_PICTURE = 0x02;
+    private NetworkService ns;
+    private RecognitionResult recognitionResult;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -100,11 +132,38 @@ public class MainActivity extends BaseActivity {
 
         chromeClient = new BaseWebChromeClient(this, mWebViewContainer, mJsBridge);
         webView.setWebChromeClient(chromeClient);
-
         webView.clearHistory();
         webView.clearCache(true);
         getOnBackPressedDispatcher().addCallback(this, callback);
         showProgressDialog();
+        //FoodLens 초기화
+        uiService = FoodLens.createUIService(this);
+        BottomWidgetTheme bottomWidgetTheme =  new BottomWidgetTheme(this);
+        bottomWidgetTheme.setButtonTextColor(Color.parseColor("#ffffff"));
+        bottomWidgetTheme.setWidgetColor(Color.parseColor("#0A58CA"));
+
+        DefaultWidgetTheme defaultWidgetTheme = new DefaultWidgetTheme(this);
+        defaultWidgetTheme.setWidgetColor(Color.parseColor("#0A58CA"));
+        defaultWidgetTheme.setButtonTextColor(Color.parseColor("#0A58CA"));
+
+        ToolbarTheme toolbarTheme = new ToolbarTheme(this);
+        toolbarTheme.setBackgroundColor(Color.parseColor("#0A58CA"));
+        toolbarTheme.setWidgetColor(Color.parseColor("#0A58CA"));
+
+        uiService.setBottomWidgetTheme(bottomWidgetTheme);
+        uiService.setDefaultWidgetTheme(defaultWidgetTheme);
+        uiService.setToolbarTheme(toolbarTheme);
+        uiService.setUiServiceMode(UIServiceMode.USER_SELECTED_WITH_CANDIDATES);
+        uiService.setUseActivityResult(false);
+        try {
+            FoodLensBundle bundle = new FoodLensBundle();
+            bundle.setEnableManualInput(true);
+            bundle.setSaveToGallery(true);
+            bundle.setUseImageRecordDate(false);
+            uiService.setDataBundle(bundle);
+        } catch (Exception e) {
+
+        }
         loadWebview();
     }
 
@@ -134,7 +193,12 @@ public class MainActivity extends BaseActivity {
         filter.addAction(Define.ACTION_JAVASCRIPT_CMD_203);
         filter.addAction(Define.ACTION_JAVASCRIPT_CMD_301);
         filter.addAction(Define.ACTION_JAVASCRIPT_CMD_303);
-        //registerReceiver(mBroadcastReceiver, filter);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            mContext.registerReceiver(mBroadcastReceiver, filter,Context.RECEIVER_EXPORTED);
+        } else {
+            mContext.registerReceiver(mBroadcastReceiver, filter);
+        }
+
         // Download 로직 생성시 추가해야함 나중에
         /*registerReceiver(downloadCompleteReceiver,
                 new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));*/
@@ -205,7 +269,7 @@ public class MainActivity extends BaseActivity {
         String url = intent.getStringExtra("url");
         Logs.e("MainActivity - url : " + url);
         //Test용
-        url = url+"sample.do";
+        url = url+"foodMain.do";
         String param = "";
         if (intent.hasExtra("param"))
             param = intent.getStringExtra("param");
@@ -242,6 +306,113 @@ public class MainActivity extends BaseActivity {
         if(uli != null && !uli.equals(""))
             mJsBridge.callJavascriptFuncWithString("getUserLoginInfo", uli);
     }
+    public void startFoodLensCamera(){
+        uiService.startFoodLensCamera(MainActivity.this, new UIServiceResultHandler() {
+            @Override
+            public void onSuccess(UserSelectedResult result) {
+                mJsBridge.callJavascriptFuncWithString("returnFoodData", result.toJSONString());
+            }
+            @Override
+            public void onCancel() {
+                Log.d("MSG_LOG", "Recognition Cancel");
+            }
+
+            @Override
+            public void onError(BaseError error) {
+                Log.d("MSG_LOG", error.getMessage());
+            }
+        });
+    }
+    public void startFoodLensEdit(String json,String foodhisSeq){
+        recognitionResult = RecognitionResult.create(json);
+        uiService.startFoodLensDataEdit(MainActivity.this, recognitionResult, new UIServiceResultHandler() {
+            @Override
+            public void onSuccess(UserSelectedResult result) {
+                JSONObject obj = new JSONObject();
+                try {
+                    obj.put("data",result.toJSONString());
+                    obj.put("foodhisSeq",foodhisSeq);
+                } catch (JSONException e) {
+                    throw new RuntimeException(e);
+                }
+                mJsBridge.callJavascriptFunc("editFoodData", obj);
+            }
+
+            @Override
+            public void onCancel() {
+                Log.d("MSG_LOG", "Recognition Cancel");
+            }
+
+            @Override
+            public void onError(BaseError error) {
+                Log.d("MSG_LOG", error.getMessage());
+            }
+        });
+    }
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        Logs.e("혹시여기?");
+        if (requestCode == REQ_PICTURE && resultCode == RESULT_OK && null != data) {
+            Uri selectedImage = data.getData();
+            String[] filePathColumn = { MediaStore.Images.Media.DATA };
+
+            Cursor cursor = getContentResolver().query(selectedImage,
+                    filePathColumn, null, null, null);
+            cursor.moveToFirst();
+
+            int columnIndex = cursor.getColumnIndex(filePathColumn[0]);
+            String picturePath = cursor.getString(columnIndex);
+            cursor.close();
+
+            final byte[] byteData = readContentIntoByteArray(new File(picturePath));
+
+            ns = FoodLens.createNetworkService(getApplicationContext());
+            ns.setNutritionRetrieveMode(TOP1_NUTRITION_ONLY);
+            ns.predictMultipleFood(byteData, new RecognizeResultHandler() {
+                @Override
+                public void onSuccess(RecognitionResult result) {
+
+                    Logs.e("Result from Network Service");
+                    Logs.e(result.toJSONString());
+
+                }
+                @Override
+                public void onError(BaseError errorReason) {
+                    Log.e("FOODLENS_LOG", errorReason.getMessage());
+
+                }
+            });
+            ns.getNutritionInfo(20, new NutritionResultHandler() {
+                @Override
+                public void onSuccess(NutritionResult result) {
+
+                }
+
+                @Override
+                public void onError(BaseError errorReason) {
+
+                }
+            });
+        }
+        Logs.e("This?");
+        uiService.onActivityResult(requestCode, resultCode, data);
+    }
+    public void getBase64FromFile(String filePath,String index) throws JSONException {
+        File file = new File(filePath);
+        byte[] fileBytes = new byte[(int) file.length()];
+        try {
+            FileInputStream fis = new FileInputStream(file);
+            fis.read(fileBytes);
+            fis.close();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        JSONObject json = new JSONObject();
+        json.put("data",Base64.encodeToString(fileBytes, Base64.DEFAULT));
+        json.put("index",index);
+        mJsBridge.callJavascriptFunc("foodImageCallBack",json);
+    }
     // JS 통신 로직
     private BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
@@ -255,6 +426,29 @@ public class MainActivity extends BaseActivity {
                     }
                     else {
                         //Camera 실행 로직
+                    }
+                    break;
+                case Define.ACTION_JAVASCRIPT_CMD_201:
+                    if(ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        Logs.e("201카메라 권한 체크");
+                        PermissionUtils.checkRuntimePermission(MainActivity.this, Define.gPermissionCameraList, Define.REQUEST_CAMERA_PERMISSION);
+                    }
+                    else {
+                        //Camera 실행 로직
+                        Logs.e("푸드렌즈카메라실행");
+                        startFoodLensCamera();
+                    }
+                    break;
+                case Define.ACTION_JAVASCRIPT_CMD_202:
+                    Logs.e("푸드렌즈에디터실행");
+                    startFoodLensEdit(intent.getStringExtra("data"),intent.getStringExtra("foodhisSeq"));
+                    break;
+                case Define.ACTION_JAVASCRIPT_CMD_203:
+                    Logs.e("푸드렌즈이미지전달");
+                    try {
+                        getBase64FromFile(intent.getStringExtra("imagePath"),intent.getStringExtra("index"));
+                    } catch (JSONException e) {
+                        throw new RuntimeException(e);
                     }
                     break;
                 default:
