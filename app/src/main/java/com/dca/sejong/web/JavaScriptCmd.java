@@ -13,7 +13,7 @@ public class JavaScriptCmd {
 	public static final int CMD_201 = 201; //푸드렌즈 카메라 연동
 	public static final int CMD_202 = 202; //푸드렌즈 상세 연동
 	public static final int CMD_203 = 203; //푸드렌지 이미지 전달
-	//public static final int CMD_301 = 301; //kakao chatbot open
+	public static final int CMD_301 = 301; //헬스데이터 연동
 	//public static final int CMD_303 = 303; //Bluetooth Connect
 	/**
 	* Web과 Interface하면 URL encoding할 경우 캐릭터 타입으로 특수문자가 들어가는 경우가

@@ -3,6 +3,9 @@ package com.dca.sejong.splash;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -11,9 +14,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
+import android.view.animation.AnticipateInterpolator;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.core.splashscreen.SplashScreen;
 
 import com.dca.sejong.AppApplication;
 import com.dca.sejong.BaseActivity;
@@ -41,12 +46,19 @@ public class SplashActivity extends BaseActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
         mContext = this;
         mHandler = new Handler();
-
-
+        /*Handler handler = new Handler();
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                checkRootingDevice();
+            }
+        },100);*/
+        Logs.e("Test");
         getOnBackPressedDispatcher().addCallback(this, callback);
         showProgressDialog();
         //에뮬레이터 여부 확인. sdk로 시작하면 에뮬레이터

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">sejong_helath</string>
+    <string name="app_name">sejong_health</string>
     <string name="retry">재시도</string>
     <string name="app_start">시작하기</string>
     <string name="app_finish">앱종료</string>

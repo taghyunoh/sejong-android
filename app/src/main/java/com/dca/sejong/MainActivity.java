@@ -5,71 +5,67 @@ import static com.doinglab.foodlens.sdk.ui.util.BitmapUtil.readContentIntoByteAr
 
 import android.Manifest;
 import android.app.DownloadManager;
-import android.app.IntentService;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.database.Cursor;
-import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Matrix;
-import android.media.ExifInterface;
+import android.health.connect.HealthPermissions;
+
+import androidx.health.connect.client.permission.HealthPermission;
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord;
+import androidx.health.connect.client.records.DistanceRecord;
+import androidx.health.connect.client.records.Record;
+import androidx.health.connect.client.records.StepsRecord;
+import androidx.health.connect.client.records.metadata.DataOrigin;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Log;
-import android.widget.ExpandableListView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResult;
-import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
+import androidx.health.connect.client.HealthConnectClient;
+import androidx.health.connect.client.PermissionController;
 
-import com.dca.sejong.common.utils.BitmapUtil;
-import com.dca.sejong.R;
+import androidx.health.connect.client.records.metadata.Device;
+import androidx.health.connect.client.records.metadata.Metadata;
+import androidx.health.connect.client.request.ReadRecordsRequest;
+import androidx.health.connect.client.response.ReadRecordsResponse;
+import androidx.health.connect.client.time.TimeRangeFilter;
+
 import com.dca.sejong.common.AppPreference;
 import com.dca.sejong.common.Define;
 import com.dca.sejong.common.utils.Logs;
 import com.dca.sejong.common.utils.PermissionUtils;
-import com.dca.sejong.splash.SplashActivity;
 import com.dca.sejong.web.BaseWebChromeClient;
 import com.dca.sejong.web.BaseWebClient;
 import com.dca.sejong.web.BaseWebView;
 import com.dca.sejong.web.JavaScriptBridge;
-import com.dca.sejong.web.JavaScriptCmd;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 import com.doinglab.foodlens.sdk.FoodLens;
 import com.doinglab.foodlens.sdk.FoodLensBundle;
@@ -86,6 +82,11 @@ import com.doinglab.foodlens.sdk.network.model.UserSelectedResult;
 import com.doinglab.foodlens.sdk.theme.BottomWidgetTheme;
 import com.doinglab.foodlens.sdk.theme.DefaultWidgetTheme;
 import com.doinglab.foodlens.sdk.theme.ToolbarTheme;
+
+import kotlin.coroutines.EmptyCoroutineContext;
+import kotlin.jvm.JvmClassMappingKt;
+import kotlin.reflect.KClass;
+import kotlinx.coroutines.BuildersKt;
 
 public class MainActivity extends BaseActivity {
     private static final String TAG = MainActivity.class.getSimpleName();
@@ -112,8 +113,14 @@ public class MainActivity extends BaseActivity {
     final int REQ_PICTURE = 0x02;
     private NetworkService ns;
     private RecognitionResult recognitionResult;
+    //health data 연동
+    private String providerPackageName = "com.google.android.apps.healthdata";
+    private HealthConnectClient healthConnectClient;
+
+    private ActivityResultLauncher permissionRequestLauncher;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        PermissionController.createRequestPermissionResultContract();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         Logs.e("[onCreate]");
@@ -164,6 +171,24 @@ public class MainActivity extends BaseActivity {
         } catch (Exception e) {
 
         }
+        // health
+        permissionRequestLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    Logs.e("health lauchecer code =  " + result.getResultCode());
+                    if (result.getResultCode() == RESULT_OK) {
+                        // 권한 요청 성공 후 작업을 여기에 추가합니다.
+                        KClass<? extends Record> dt = dataTypeNameToClass("steps");
+                        KClass<? extends Record> dt2 = kotlin.jvm.JvmClassMappingKt.getKotlinClass(ActiveCaloriesBurnedRecord.class);
+                        KClass<? extends Record> dt3 = kotlin.jvm.JvmClassMappingKt.getKotlinClass(DistanceRecord.class);
+                        readHealthData(dt);
+                        readHealthData(dt2);
+                        readHealthData(dt3);
+                    } else {
+                        // 권한 요청이 거부된 경우 처리합니다.
+                    }
+                }
+        );
         loadWebview();
     }
 
@@ -269,7 +294,7 @@ public class MainActivity extends BaseActivity {
         String url = intent.getStringExtra("url");
         Logs.e("MainActivity - url : " + url);
         //Test용
-        url = url+"foodMain.do";
+        url = url+"mainPage.do";
         String param = "";
         if (intent.hasExtra("param"))
             param = intent.getStringExtra("param");
@@ -413,6 +438,201 @@ public class MainActivity extends BaseActivity {
         json.put("index",index);
         mJsBridge.callJavascriptFunc("foodImageCallBack",json);
     }
+    public boolean checkHealthAPi(){
+
+        int availabilityStatus = HealthConnectClient.getSdkStatus(mContext, providerPackageName);
+        Logs.e(availabilityStatus+"");
+        if (availabilityStatus == HealthConnectClient.SDK_UNAVAILABLE) {
+            Logs.shwoToast(mContext, "헬스 커넥트 앱을 다운로드 해주세요.");
+            return false; // 더 이상 진행할 수 없음
+        }
+
+        if (availabilityStatus == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+            Logs.shwoToast(mContext, "헬스 커넥트 앱을 업데이트 해주세요.");
+            // 패키지 설치 프로그램으로 리디렉션하는 옵션
+            String uriString = "market://details?id=" + providerPackageName + "&url=healthconnect%3A%2F%2Fonboarding";
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setPackage("com.android.vending");
+            intent.setData(Uri.parse(uriString));
+            intent.putExtra("overlay", true);
+            intent.putExtra("callerId", mContext.getPackageName());
+            mContext.startActivity(intent);
+
+            return false;
+        }
+        healthConnectClient = HealthConnectClient.getOrCreate(mContext);
+        Logs.e("health client create 성공 ");
+        return true;
+    }
+    private void checkAndRequestPermissions() {
+        Set<String> readPermissions = Set.of(
+                HealthPermissions.READ_STEPS,
+                HealthPermissions.READ_DISTANCE,
+                HealthPermission.READ_ACTIVE_CALORIES_BURNED,
+                HealthPermission.WRITE_DISTANCE,
+                HealthPermission.WRITE_STEPS,
+                HealthPermission.WRITE_ACTIVE_CALORIES_BURNED
+        );
+        Intent permissionRequestIntent = PermissionController.createRequestPermissionResultContract().createIntent(mContext,readPermissions);
+
+        try {
+            // 부여된 권한 확인\
+            Set<String> grantedPermissions = BuildersKt.runBlocking(
+                    EmptyCoroutineContext.INSTANCE,
+                    (s, c) -> healthConnectClient.getPermissionController().getGrantedPermissions(c)
+            );
+
+            if (grantedPermissions.containsAll(readPermissions)) {
+                // 모든 권한이 이미 부여된 경우
+                KClass<? extends Record> dt = dataTypeNameToClass("steps");
+                KClass<? extends Record> dt2 = kotlin.jvm.JvmClassMappingKt.getKotlinClass(ActiveCaloriesBurnedRecord.class);
+                KClass<? extends Record> dt3 = kotlin.jvm.JvmClassMappingKt.getKotlinClass(DistanceRecord.class);
+                readHealthData(dt);
+                readHealthData(dt2);
+                readHealthData(dt3);
+            } else {
+                // 권한 요청이 필요한 경우
+                Logs.e("권한 요청 ");
+                requestPermissions(readPermissions);
+                permissionRequestLauncher.launch(permissionRequestIntent);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            // 에러 처리
+        }
+    }
+    private void requestPermissions(Set<String> readPermissions) {
+        // 권한 요청을 위한 인텐트 생성
+        Intent permissionRequestIntent = PermissionController.createRequestPermissionResultContract().createIntent(mContext,readPermissions);
+        // 권한 요청 시작
+        // 권한 요청 런처 초기화
+        permissionRequestLauncher.launch(permissionRequestIntent);
+    }
+
+    private void readHealthData(KClass<? extends Record> dt) {
+        Logs.e("데이터 가져오기 ");
+        try {
+            // Define the time range for which you want to fetch the data
+            LocalDate startDate = LocalDate.now().minusDays(3);
+            LocalDate endDate = LocalDate.now();
+            /*KClass<?> dt = null;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                dt = JvmClassMappingKt.getKotlinClass(StepsRecord.class);
+            }*/
+            // LocalDate를 Instant로 변환하고, 이를 long 타입으로 변환
+            long st = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            long et = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().plusMillis(86400000L).toEpochMilli(); // End of the day
+            TimeRangeFilter timeRange = TimeRangeFilter.between(Instant.ofEpochMilli(st), Instant.ofEpochMilli(et));
+            HashSet<DataOrigin> dor = new HashSet<>();
+            ReadRecordsRequest request = new ReadRecordsRequest(dt, timeRange, dor, true, 1000, null);
+            // see https://kt.academy/article/cc-other-languages
+            ReadRecordsResponse response = BuildersKt.runBlocking(
+                    EmptyCoroutineContext.INSTANCE,
+                    (s, c) -> healthConnectClient.readRecords(request, c)
+            );
+            Logs.e(TAG, "Data query successful");
+            Logs.e(TAG, response.getRecords().toString());
+            Logs.e(TAG, response.getRecords().stream().count()+"");
+            JSONArray resultset = new JSONArray();
+            // default behaviour is that each record corresponds to one element in the array, but there can be exceptions
+            boolean oneElementPerRecord = true;
+            String type = "";
+            for (Object datapointObj : response.getRecords()) {
+                if (datapointObj instanceof androidx.health.connect.client.records.Record) {
+                    androidx.health.connect.client.records.Record datapoint = (androidx.health.connect.client.records.Record) datapointObj;
+                    JSONObject obj = new JSONObject();
+
+                    populateFromMeta(obj, datapoint.getMetadata());
+
+                    // DATA_TYPES here we need to add support for each different data type
+                    if (datapoint instanceof StepsRecord) {
+                        populateFromQuery(datapoint, obj);
+                        type="step";
+                    }
+                    if (datapoint instanceof DistanceRecord) {
+                        Logs.e("distanc record");
+                        type="distance";
+                    }
+                    if (datapoint instanceof ActiveCaloriesBurnedRecord) {
+                        Logs.e("calories record");
+                        type="cal";
+                    }
+                    // add to result array
+                    if (oneElementPerRecord){
+                        resultset.put(obj);
+                    }
+                } else {
+                    Log.e(TAG, "Unrecognized type for record " + datapointObj.getClass());
+                }
+            }
+            // done:
+            if(type == "step"){
+                mJsBridge.callJavascriptFuncWithString("returnStepData", resultset.toString());
+            } else if (type == "distance") {
+                mJsBridge.callJavascriptFuncWithString("returnDistanceData", resultset.toString());
+            } else if (type == "cal"){
+                mJsBridge.callJavascriptFuncWithString("returnCalData", resultset.toString());
+            }
+
+        } catch (InterruptedException | JSONException ex2) {
+            Log.e(TAG, "Thread interrupted", ex2);
+        }
+    }
+    protected static void populateFromMeta(JSONObject obj, Metadata meta) throws JSONException {
+        String id = meta.getId();
+        if (id != null) {
+            obj.put("id", id);
+        }
+
+        Device dev = meta.getDevice();
+        if (dev != null) {
+            String device = "";
+            String manufacturer = dev.getManufacturer();
+            String model = dev.getModel();
+            if (manufacturer != null || model != null) {
+                obj.put("sourceDevice", manufacturer + " " + model);
+            }
+        }
+
+        DataOrigin origin = meta.getDataOrigin();
+        if (origin != null) {
+            obj.put("sourceBundleId", origin.getPackageName());
+        }
+
+        int methodInt = meta.getRecordingMethod();
+        String method = "unknown";
+        switch (methodInt) {
+            case 1:
+                method = "actively_recorded";
+                break;
+            case 2:
+                method = "automatically_recorded";
+                break;
+            case 3:
+                method = "manual_entry";
+                break;
+        }
+        obj.put("entryMethod", method);
+    }
+    public static void populateFromQuery(androidx.health.connect.client.records.Record datapoint, JSONObject obj) throws JSONException {
+        StepsRecord stepsDP = (StepsRecord) datapoint;
+        obj.put("startDate", stepsDP.getStartTime().toEpochMilli());
+        obj.put("endDate", stepsDP.getEndTime().toEpochMilli());
+
+        long steps = stepsDP.getCount();
+        obj.put("value", steps);
+        obj.put("unit", "count");
+        Logs.e("value =" + steps);
+    }
+    private KClass<? extends androidx.health.connect.client.records.Record> dataTypeNameToClass(String name) {
+        if (name.equalsIgnoreCase("steps")) {
+            return dataTypeToClass();
+        }
+        return null;
+    }
+    public static KClass<StepsRecord> dataTypeToClass() {
+        return kotlin.jvm.JvmClassMappingKt.getKotlinClass(StepsRecord.class);
+    }
     // JS 통신 로직
     private BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
@@ -450,6 +670,12 @@ public class MainActivity extends BaseActivity {
                     } catch (JSONException e) {
                         throw new RuntimeException(e);
                     }
+                    break;
+                case Define.ACTION_JAVASCRIPT_CMD_301:
+                    Logs.e("헬스데이터 연동 브로드캐스트 ");
+                    if(checkHealthAPi()){
+                        checkAndRequestPermissions();
+                    };
                     break;
                 default:
                     break;

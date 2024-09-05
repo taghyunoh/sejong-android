@@ -23,4 +23,5 @@
     <color name="color_splash_background">#fff4f7ff</color>
     <color name="color_dialog_title">#ff587fef</color>
     <color name="color_dialog_content">#ff7B7B7B</color>
+    <color name="spl_back">#3188F1</color>
 </resources>

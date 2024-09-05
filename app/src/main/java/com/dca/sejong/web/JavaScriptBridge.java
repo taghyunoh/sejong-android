@@ -266,6 +266,9 @@ public class JavaScriptBridge {
                             case JavaScriptCmd.CMD_203:
                                 cmd_203(json);
                                 break;
+                            case JavaScriptCmd.CMD_301:
+                                cmd_301(json);
+                                break;
                             default:
                                 break;
                         }
@@ -344,6 +347,11 @@ public class JavaScriptBridge {
         Intent intent = new Intent(Define.ACTION_JAVASCRIPT_CMD_203);
         intent.putExtra("imagePath",imagePath);
         intent.putExtra("index",data.getString("index"));
+        mActivity.sendBroadcast(intent);
+    }
+    private void cmd_301(JSONObject json) throws JSONException {
+        Logs.e("callAppFunc - jsonString : " + "cmd_301");
+        Intent intent = new Intent(Define.ACTION_JAVASCRIPT_CMD_301);
         mActivity.sendBroadcast(intent);
     }
 }
