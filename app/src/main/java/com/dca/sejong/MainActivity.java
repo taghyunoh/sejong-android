@@ -11,6 +11,8 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.health.connect.HealthPermissions;
 
@@ -60,11 +62,13 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import com.doinglab.foodlens.sdk.FoodLens;
@@ -76,6 +80,7 @@ import com.doinglab.foodlens.sdk.UIService;
 import com.doinglab.foodlens.sdk.UIServiceMode;
 import com.doinglab.foodlens.sdk.UIServiceResultHandler;
 import com.doinglab.foodlens.sdk.errors.BaseError;
+import com.doinglab.foodlens.sdk.network.model.FoodPosition;
 import com.doinglab.foodlens.sdk.network.model.NutritionResult;
 import com.doinglab.foodlens.sdk.network.model.RecognitionResult;
 import com.doinglab.foodlens.sdk.network.model.UserSelectedResult;
@@ -294,7 +299,7 @@ public class MainActivity extends BaseActivity {
         String url = intent.getStringExtra("url");
         Logs.e("MainActivity - url : " + url);
         //Test용
-        url = url+"mainPage.do";
+        url = url+"loginPage.do";
         String param = "";
         if (intent.hasExtra("param"))
             param = intent.getStringExtra("param");
@@ -335,18 +340,58 @@ public class MainActivity extends BaseActivity {
         uiService.startFoodLensCamera(MainActivity.this, new UIServiceResultHandler() {
             @Override
             public void onSuccess(UserSelectedResult result) {
-                mJsBridge.callJavascriptFuncWithString("returnFoodData", result.toJSONString());
+                setRecognitionResultData(result);
             }
             @Override
             public void onCancel() {
                 Log.d("MSG_LOG", "Recognition Cancel");
             }
-
             @Override
             public void onError(BaseError error) {
                 Log.d("MSG_LOG", error.getMessage());
             }
         });
+    }
+    private void setRecognitionResultData(RecognitionResult recognitionResultData)
+    {
+        List<FoodPosition> foodPositions = recognitionResultData.getFoodPositions();
+        Bitmap recogBitmap = BitmapFactory.decodeFile(recognitionResultData.getRecognizedImage());
+        recognitionResultData.setRecognizedImagePath(saveImage2(recogBitmap));
+        for(int i=0; i<foodPositions.size(); i++)
+        {
+            FoodPosition foodPosition = foodPositions.get(i);
+            Bitmap bitmap = BitmapFactory.decodeFile(foodPosition.getFoodImagePath());
+            saveImage(bitmap,foodPosition);
+        }
+        mJsBridge.callJavascriptFuncWithString("returnFoodData", recognitionResultData.toJSONString());
+    }
+    // 이미지를 저장하는 메서드
+    private void saveImage(Bitmap bitmap,FoodPosition foodPosition) {
+        String ImageName = System.currentTimeMillis() + ".png";  // 이미지 파일명을 현재 시간으로 설정
+        File file = new File(getFilesDir(), ImageName);  // 파일 경로 설정
+        try {
+            file.createNewFile();  // 새 파일 생성
+            FileOutputStream out = new FileOutputStream(file);
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);  // 비트맵 이미지를 파일로 압축하여 저장
+            foodPosition.setFoodImagePath(file.toString());
+            out.close();  // 출력 스트림 닫기
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    // 이미지를 저장하는 메서드
+    private String saveImage2(Bitmap bitmap) {
+        String ImageName = System.currentTimeMillis() + ".png";  // 이미지 파일명을 현재 시간으로 설정
+        File file = new File(getFilesDir(), ImageName);  // 파일 경로 설정
+        try {
+            file.createNewFile();  // 새 파일 생성
+            FileOutputStream out = new FileOutputStream(file);
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);  // 비트맵 이미지를 파일로 압축하여 저장
+            out.close();  // 출력 스트림 닫기
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return file.toString();
     }
     public void startFoodLensEdit(String json,String foodhisSeq){
         recognitionResult = RecognitionResult.create(json);
@@ -362,7 +407,6 @@ public class MainActivity extends BaseActivity {
                 }
                 mJsBridge.callJavascriptFunc("editFoodData", obj);
             }
-
             @Override
             public void onCancel() {
                 Log.d("MSG_LOG", "Recognition Cancel");
@@ -377,7 +421,6 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        Logs.e("혹시여기?");
         if (requestCode == REQ_PICTURE && resultCode == RESULT_OK && null != data) {
             Uri selectedImage = data.getData();
             String[] filePathColumn = { MediaStore.Images.Media.DATA };
@@ -397,10 +440,8 @@ public class MainActivity extends BaseActivity {
             ns.predictMultipleFood(byteData, new RecognizeResultHandler() {
                 @Override
                 public void onSuccess(RecognitionResult result) {
-
                     Logs.e("Result from Network Service");
                     Logs.e(result.toJSONString());
-
                 }
                 @Override
                 public void onError(BaseError errorReason) {
@@ -420,7 +461,6 @@ public class MainActivity extends BaseActivity {
                 }
             });
         }
-        Logs.e("This?");
         uiService.onActivityResult(requestCode, resultCode, data);
     }
     public void getBase64FromFile(String filePath,String index) throws JSONException {
