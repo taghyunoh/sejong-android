@@ -38,11 +38,10 @@ android {
     productFlavors {
         devel {
             //dimension "flavors"
-
             versionCode 1
             versionName "V1.0"
             buildConfigField "boolean", "IS_DEVEL", "true"
-            resValue("string", "app_name", "[개발]세종TP")
+            resValue("string", "app_name", "[개발] allCare")
 
         }
 
@@ -52,7 +51,7 @@ android {
             versionCode 3
             versionName "V1.0"
             buildConfigField "boolean", "IS_DEVEL", "false"
-            resValue("string", "app_name", "세종TP")
+            resValue("string", "app_name", "allCare")
         }
     }
     applicationVariants.all { variant ->

@@ -308,20 +308,20 @@ public class JavaScriptBridge {
         //Logs.e("Token change : " + AppApplication.isTokenChange);
         // tokenchange  = false
         //if(AppPreference.getTokenChanged()) {
-            JSONObject userInfo = new JSONObject();
-            userInfo.put("token", AppPreference.getToken());
-            AppPreference.setTokenChanged(false);
-            callJavascriptFuncWithString(getCallBackFunc(JavaScriptCmd.CMD_102), userInfo.toString());
-            Logs.e(userInfo.toString());
+        //JSONObject userInfo = new JSONObject();
+        //userInfo.put("token", AppPreference.getToken());
+        //AppPreference.setTokenChanged(false);
+        //callJavascriptFuncWithString(getCallBackFunc(JavaScriptCmd.CMD_102), userInfo.toString());
+        //Logs.e(userInfo.toString());
         //}
         /*else {
             callJavascriptFunc(getCallBackFunc(JavaScriptCmd.CMD_102), null);
         }*/
 
-        BaseWebView webView = (BaseWebView) mWebViewContainer.getChildAt(mWebViewContainer.getChildCount() - 1);
+        //BaseWebView webView = (BaseWebView) mWebViewContainer.getChildAt(mWebViewContainer.getChildCount() - 1);
         //history에 어떤 데이터? preference 초기화?
-        webView.clearHistory();
-        webView.clearCache(true);
+        //webView.clearHistory();
+        //webView.clearCache(true);
     }
     private void cmd_200(JSONObject json) {
         Logs.e("callAppFunc - jsonString : " + "cmd_200" );
