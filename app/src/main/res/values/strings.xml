@@ -31,6 +31,6 @@
     <string name="default_notification_group_id" translatable="false">sejong_helath</string>
     <string name="default_notification_channel_id" translatable="false">sejong_helath</string>
     <string name="default_notification_channel_name" translatable="false">sejong 헬스케어</string>
-    <string name="foodlens_app_token">6a12cc94d8c74afe86312b15fab7d407</string>
-    <string name="foodlens_company_token">5feecdf206f045c1adafb00d86537af0</string>
+    <string name="foodlens_app_token">cdf4015f0bad4d9cb9a878558a77409f</string>
+    <string name="foodlens_company_token">fc9463157ccd47a2b00bdbde9a843cf0</string>
 </resources>
