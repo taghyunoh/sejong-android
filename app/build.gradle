@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.dca.sejong'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.dca.sejong"
@@ -33,7 +33,7 @@ android {
             shrinkResources true   //미사용 리소스 제거
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
-    }
+  }
     flavorDimensions "flavors"
     productFlavors {
         devel {
@@ -85,8 +85,8 @@ dependencies {
     androidTestImplementation libs.espresso.core
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'com.android.support:appcompat-v7:28.0.0'
-    implementation 'com.squareup.retrofit2:retrofit:2.9.0'
-    implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
+    implementation 'com.squareup.retrofit2:retrofit:3.0.0'
+    implementation 'com.squareup.retrofit2:converter-gson:3.0.0'
     //implementation 'com.android.support.constraint:constraint-layout:1.1.3'
     //testImplementation 'junit:junit:4.12'
     //androidTestImplementation 'com.android.support.test:runner:1.0.2'
@@ -95,13 +95,13 @@ dependencies {
     //implementation 'com.android.support:appcompat-v7:28.0.0'
     //FoodLens SDK
     //implementation "com.doinglab.foodlens:FoodLens:2.6.4"
-    implementation ("com.doinglab.foodlens:FoodLens:2.6.4") {
+    implementation ('com.doinglab.foodlens:FoodLens:2.6.71') {
         exclude group: 'com.android.support', module: 'appcompat'
         exclude group: 'com.android.support', module: 'design'
         exclude group: 'com.android.support', module: 'support-v4'
         exclude group: 'com.android.support.constraint', module: 'constraint-layout'
     }
-    implementation 'androidx.core:core-splashscreen:1.0.0-beta02'
-    implementation "androidx.health.connect:connect-client:1.1.0-alpha02"
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    implementation 'androidx.health.connect:connect-client:1.1.0-rc02'
     implementation "org.jetbrains.kotlin:kotlin-reflect"
 }

@@ -3,9 +3,11 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        jcenter()
+        jcenter()   //는 eprecated 되었으므로 제거
+      //  maven { url 'https://jitpack.io' } // 🔥 JitPack 추가
     }
 }
+
 plugins {
-alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.application) apply false
 }

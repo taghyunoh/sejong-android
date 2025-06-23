@@ -300,6 +300,7 @@ public class MainActivity extends BaseActivity {
         Logs.e("MainActivity - url : " + url);
         //Test용
         url = url+"loginPage.do";
+       // url = url+"index.do";
         String param = "";
         if (intent.hasExtra("param"))
             param = intent.getStringExtra("param");
