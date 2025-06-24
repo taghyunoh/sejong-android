@@ -18,7 +18,7 @@ public class Define {
     //http://175.106.92.89:8084/download/filename.pdf
     //Main Domain Url
    // public static final String DEV_SERVER       = "http://118.67.132.68:8080/app";//개발서버
-    public static final String DEV_SERVER       = "http://192.168.0.8:8080/app";
+    public static final String DEV_SERVER       = "http://192.168.0.8:8080";
     public static final String STAGING_SERVER   = "http://175.106.92.89:8084";//스테징서버
     public static final String OPER_SERVER      = "https://hciot.lh.or.kr/app";//운영서버
     public static String outputFilePath = Environment.getExternalStoragePublicDirectory(
