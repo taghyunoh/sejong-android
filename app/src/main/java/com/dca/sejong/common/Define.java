@@ -17,8 +17,8 @@ public class Define {
     public static final String ACTION_JAVASCRIPT_CMD_303 = "action.javascript.cmd.303";
     //http://175.106.92.89:8084/download/filename.pdf
     //Main Domain Url
-   public static final String DEV_SERVER     = "http://118.67.132.68:8080/app"; // 개발 서버
-   // public static final String DEV_SERVER      = "http://172.30.208.1:8080"; //로컬
+  // public static final String DEV_SERVER     = "http://118.67.132.68:8080/app"; // 개발 서버
+    public static final String DEV_SERVER      = "http://192.168.0.44/:8080"; //로컬
     public static final String STAGING_SERVER   = "http://175.106.92.89:8084";//스테징 서버
     public static final String OPER_SERVER      = "https://hciot.lh.or.kr/app";//운영 서버(한국 주택 공사)
     public static String outputFilePath = Environment.getExternalStoragePublicDirectory(
