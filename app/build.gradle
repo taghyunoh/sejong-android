@@ -103,5 +103,5 @@ dependencies {
     }
     implementation 'androidx.core:core-splashscreen:1.0.1'
     implementation 'androidx.health.connect:connect-client:1.1.0-rc02'
-    implementation "org.jetbrains.kotlin:kotlin-reflect"
+    implementation "org.jetbrains.kotlin:kotlin-reflect:2.0.21"
 }

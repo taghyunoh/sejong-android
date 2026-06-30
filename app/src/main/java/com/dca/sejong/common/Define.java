@@ -18,7 +18,9 @@ public class Define {
     //http://175.106.92.89:8084/download/filename.pdf
     //Main Domain Url
   // public static final String DEV_SERVER     = "http://118.67.132.68:8080/app"; // 개발 서버
-    public static final String DEV_SERVER      = "http://192.168.0.8:8080"; //로컬
+    public static final String DEV_SERVER     = "http://allcare24.kr/app";  // 배포서버(Gabia)
+ //   public static final String DEV_SERVER      = "http://192.168.0.17:9060"; // (src병원)
+ //   public static final String DEV_SERVER      = "http://172.16.11.243:8080"; // (집)
     public static final String STAGING_SERVER   = "http://175.106.92.89:8084";//스테징 서버
     public static final String OPER_SERVER      = "https://hciot.lh.or.kr/app";//운영 서버(한국 주택 공사)
     public static String outputFilePath = Environment.getExternalStoragePublicDirectory(
